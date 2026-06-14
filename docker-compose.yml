@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    # 仅在 COMPOSE_PROFILES=bundled-db 时启动；不映射端口，避免与宿主机已有 PG 撞 5432
+    profiles: ["bundled-db"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-datacraft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-datacraft}
+      POSTGRES_DB: ${POSTGRES_DB:-datacraft}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-datacraft}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    image: ${IMAGE:-lvjiayuu/datacraft:latest}
+    ports:
+      - "${WEB_PORT:-8080}:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://datacraft:datacraft@db:5432/datacraft}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-v4-pro}
+      SEED_ON_START: ${SEED_ON_START:-true}
+      SEED_ASSETS: ${SEED_ASSETS:-2000}
+      WORKER_ENABLED: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
